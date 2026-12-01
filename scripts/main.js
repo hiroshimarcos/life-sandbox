@@ -18,6 +18,15 @@ const HEIGHT_LABELS = {
     alto: "Alto(a)"
 };
 
+function formatDuration(hours) {
+    const totalMinutes = Math.round(hours * 60);
+    const wholeHours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    if (wholeHours === 0) return `${mins} min`;
+    if (mins === 0) return `${wholeHours}h`;
+    return `${wholeHours}h ${mins}min`;
+}
+
 const HAIR_STYLE_LABELS = {
     curto: "Curto",
     medio: "Médio",
@@ -43,7 +52,8 @@ const ENV_TITLES = {
     mercado: "🛒 Mercado",
     imobiliaria: "🏗️ Imobiliária",
     petshop: "🐾 Pet Shop",
-    cabeleireiro: "💇 Cabeleireiro"
+    cabeleireiro: "💇 Cabeleireiro",
+    loja_info: "💻 Loja de Informática"
 };
 
 const INDECENT_OUTFITS = ["pijama", "praia", "fantasia"];
@@ -89,16 +99,28 @@ class GameEngine {
             energy: toNum(data.player.energy, this.player.energy),
             maxEnergy: toNum(data.player.maxEnergy, this.player.maxEnergy),
             hunger: toNum(data.player.hunger, this.player.hunger),
+            hygiene: toNum(data.player.hygiene, this.player.hygiene),
             money: toNum(data.player.money, this.player.money),
             fat: toNum(data.player.fat, this.player.fat),
             muscle: toNum(data.player.muscle, this.player.muscle),
             isEmployed: Boolean(data.player.isEmployed),
             taskQueue: toNum(data.player.taskQueue, 0),
             houseUpgrades: { patio: false, piscina: false, ...(data.player.houseUpgrades || {}) },
+            roomLevels: {
+                sala: 1, quarto: 1, cozinha: 1, banheiro: 1, patio: 1, piscina: 1,
+                ...(data.player.roomLevels || {})
+            },
+            techStore: data.player.techStore && typeof data.player.techStore === "object"
+                ? {
+                    computers: Math.max(1, toNum(data.player.techStore.computers, 1)),
+                    computerLevel: Math.min(3, Math.max(1, toNum(data.player.techStore.computerLevel, 1)))
+                }
+                : null,
             pet: data.player.pet && typeof data.player.pet === "object"
                 ? {
                     type: data.player.pet.type || "Cachorro",
                     name: data.player.pet.name || "Rex",
+                    color: data.player.pet.color || "Marrom",
                     energy: toNum(data.player.pet.energy, 100),
                     hunger: toNum(data.player.pet.hunger, 0),
                     hygiene: toNum(data.player.pet.hygiene, 100),
@@ -147,7 +169,8 @@ class GameEngine {
         this.isFirstLoad = false;
         this.isGameOver = false;
 
-        document.getElementById("log").innerHTML = "";
+        const toastContainer = document.getElementById("toast-container");
+        if (toastContainer) toastContainer.innerHTML = "";
         this.updateUI();
         this.renderActions();
         this.renderSubRoomsNavigation();
@@ -236,6 +259,11 @@ class GameEngine {
             }
         }
 
+        if (envKey === "loja_info" && !this.player.techStore) {
+            this.log("🔒 **LOJA NÃO ADQUIRIDA!** Compre a Loja de Informática na Imobiliária.");
+            return;
+        }
+
         if (rooms[envKey]) {
             let targetSubRoom = subRoomKey;
             if (rooms[envKey].isEnvironment) {
@@ -317,7 +345,10 @@ class GameEngine {
                 const isLocked = Boolean(subRoom.requiresUpgrade && !this.player.hasHouseUpgrade(subRoom.requiresUpgrade));
                 const btn = document.createElement("button");
                 btn.className = "subroom-btn";
-                btn.innerText = isLocked ? `🔒 ${subRoom.name}` : subRoom.name;
+                const levelSuffix = this.currentEnvironment === "casa" && !isLocked
+                    ? ` (Nv. ${this.player.getRoomLevel(subKey)})`
+                    : "";
+                btn.innerText = isLocked ? `🔒 ${subRoom.name}` : `${subRoom.name}${levelSuffix}`;
 
                 btn.style.padding = "8px 14px";
                 btn.style.cursor = "pointer";
@@ -443,6 +474,8 @@ class GameEngine {
                 }
             } else if (this.currentEnvironment === "casa" && this.currentSubRoom === "cozinha") {
                 currentActions = market.getKitchenFoodActions(this);
+            } else if (typeof rooms[this.currentEnvironment].subRooms[this.currentSubRoom].getActions === "function") {
+                currentActions = rooms[this.currentEnvironment].subRooms[this.currentSubRoom].getActions(this);
             } else {
                 currentActions = rooms[this.currentEnvironment].subRooms[this.currentSubRoom].actions;
             }
@@ -454,7 +487,7 @@ class GameEngine {
             if (action.requiresPet && !this.player.pet) return;
 
             const btn = document.createElement("button");
-            btn.innerText = `${action.label}` + (action.costHours > 0 ? ` ⏱️ (${action.costHours}h)` : "");
+            btn.innerText = `${action.label}` + (action.costHours > 0 ? ` ⏱️ (${formatDuration(action.costHours)})` : "");
 
             let cannotExecute = false;
             let disabledReason = "";
@@ -462,6 +495,15 @@ class GameEngine {
             if (action.upgradeId && this.player.hasHouseUpgrade(action.upgradeId)) {
                 cannotExecute = true;
                 disabledReason = " - [Já Construído]";
+            } else if (action.isTechStorePurchase && this.player.techStore) {
+                cannotExecute = true;
+                disabledReason = " - [Já Adquirida]";
+            } else if (action.isLockedRoom) {
+                cannotExecute = true;
+                disabledReason = " - [Cômodo Bloqueado]";
+            } else if (action.isMaxLevel) {
+                cannotExecute = true;
+                disabledReason = " - [Nível Máximo]";
             } else if (action.costEnergy < 0 && this.player.energy < Math.abs(action.costEnergy)) {
                 cannotExecute = true;
                 disabledReason = " - [Sem Energia]";
@@ -522,13 +564,14 @@ class GameEngine {
             const el = document.getElementById(id);
             if (el) el.innerText = value;
         };
+        setText("p-hygiene", this.player.hygiene);
         const styleLabel = HAIR_STYLE_LABELS[this.player.hairStyle] || this.player.hairStyle;
         const colorLabel = HAIR_COLOR_LABELS[this.player.hairColor] || this.player.hairColor;
         setText("p-skin-tone", SKIN_TONE_LABELS[this.player.skinTone] || this.player.skinTone);
         setText("p-height", HEIGHT_LABELS[this.player.height] || this.player.height);
         setText("p-hair", this.player.hairStyle === "careca" ? "Careca" : `${styleLabel} (${colorLabel})`);
 
-        for (const stat of ["energy", "hunger", "muscle", "fat"]) {
+        for (const stat of ["energy", "hunger", "hygiene", "muscle", "fat"]) {
             const bar = document.getElementById(`p-${stat}-bar`);
             if (bar) bar.value = this.player[stat];
         }
@@ -542,6 +585,11 @@ class GameEngine {
 
         const btnTrabalho = document.getElementById("nav-trabalho");
         btnTrabalho.style.display = this.player.isEmployed ? "inline-block" : "none";
+
+        const btnLojaInfo = document.getElementById("nav-loja-info");
+        if (btnLojaInfo) {
+            btnLojaInfo.style.display = this.player.techStore ? "inline-block" : "none";
+        }
 
         document.getElementById("t-day").innerText = this.time.day;
         document.getElementById("t-hour").innerText = `${String(this.time.hour).padStart(2, '0')}:${String(this.time.minute).padStart(2, '0')}`;
@@ -593,10 +641,43 @@ class GameEngine {
     }
 
     log(message) {
-        const logBox = document.getElementById("log");
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+
         const formattedMessage = message.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-        logBox.innerHTML = `<p>• ${formattedMessage}</p>${logBox.innerHTML}`;
-        logBox.scrollTop = 0;
+        const toast = document.createElement("div");
+        toast.className = "toast";
+
+        const textEl = document.createElement("span");
+        textEl.className = "toast-message";
+        textEl.innerHTML = formattedMessage;
+
+        const closeBtn = document.createElement("button");
+        closeBtn.className = "toast-close";
+        closeBtn.innerText = "×";
+
+        let timerId = null;
+        const removeToast = () => {
+            if (timerId !== null) {
+                clearTimeout(timerId);
+                timerId = null;
+            }
+            if (typeof toast.remove === "function") {
+                toast.remove();
+            } else if (Array.isArray(container.children)) {
+                const idx = container.children.indexOf(toast);
+                if (idx !== -1) container.children.splice(idx, 1);
+            }
+        };
+
+        closeBtn.onclick = removeToast;
+        toast.appendChild(textEl);
+        toast.appendChild(closeBtn);
+        container.appendChild(toast);
+
+        if (typeof setTimeout === "function") {
+            timerId = setTimeout(removeToast, 3000);
+        }
     }
 }
 
@@ -676,7 +757,8 @@ function resetGlobalGameState() {
         item.stock = 0;
     });
 
-    document.getElementById("log").innerHTML = "";
+    const toastContainer = document.getElementById("toast-container");
+    if (toastContainer) toastContainer.innerHTML = "";
     document.getElementById("input-name").value = "";
     document.getElementById("import-code").value = "";
     const importFile = document.getElementById("import-file");
@@ -767,3 +849,47 @@ function startNewGame() {
 
     game = new GameEngine(name, gender, null, appearance);
 }
+
+function handleProtectedKeyDown(e) {
+    const key = e.key || "";
+    const isRefreshKey = key === "F5" || e.keyCode === 116 || ((e.ctrlKey || e.metaKey) && key.toLowerCase() === "r");
+    if (isRefreshKey) {
+        e.preventDefault();
+        if (typeof alert === "function") {
+            alert("⚠️ Salve o seu jogo antes de atualizar a página para não perder o progresso!");
+        }
+        return;
+    }
+
+    const isZoomKey = (e.ctrlKey || e.metaKey) && ["+", "-", "=", "_", "0"].includes(key);
+    if (isZoomKey) {
+        e.preventDefault();
+    }
+}
+
+function setupBrowserProtections() {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+
+    window.addEventListener("keydown", handleProtectedKeyDown);
+    window.addEventListener("wheel", (e) => {
+        if (e.ctrlKey || e.metaKey) e.preventDefault();
+    }, { passive: false });
+    window.addEventListener("beforeunload", (e) => {
+        if (game && !game.isGameOver) {
+            e.preventDefault();
+            e.returnValue = "Salve o seu jogo antes de sair para não perder o progresso!";
+        }
+    });
+
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        const preventMultiTouch = (e) => {
+            if (e.touches && e.touches.length > 1) e.preventDefault();
+        };
+        document.addEventListener("touchmove", preventMultiTouch, { passive: false });
+        for (const ev of ["gesturestart", "gesturechange", "gestureend"]) {
+            document.addEventListener(ev, (e) => e.preventDefault());
+        }
+    }
+}
+
+setupBrowserProtections();

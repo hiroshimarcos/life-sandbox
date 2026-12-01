@@ -26,6 +26,7 @@ function exportSaveState(game, wardrobeList, marketData) {
             energy: game.player.energy,
             maxEnergy: game.player.maxEnergy,
             hunger: game.player.hunger,
+            ...(typeof game.player.hygiene === "number" ? { hygiene: game.player.hygiene } : {}),
             money: game.player.money,
             clothes: game.player.clothes,
             fat: game.player.fat,
@@ -33,6 +34,8 @@ function exportSaveState(game, wardrobeList, marketData) {
             isEmployed: game.player.isEmployed,
             taskQueue: game.player.taskQueue,
             houseUpgrades: { ...game.player.houseUpgrades },
+            ...(game.player.roomLevels ? { roomLevels: { ...game.player.roomLevels } } : {}),
+            ...(game.player.techStore ? { techStore: { ...game.player.techStore } } : {}),
             pet: game.player.pet ? { ...game.player.pet } : null
         },
         time: {

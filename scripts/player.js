@@ -44,6 +44,8 @@ const BODY_TYPE_GENDER_NAMES = {
 // ==========================================
 // SISTEMA DO PLAYER
 // ==========================================
+const PET_COLORS = ["Amarelo Escuro", "Castanho", "Laranja", "Marrom", "Preto", "Branco", "Cinza"];
+
 class Player {
     constructor(name, gender = "masculino", appearance = {}) {
         this.name = name;
@@ -55,6 +57,7 @@ class Player {
         this.energy = 100;
         this.maxEnergy = 100;
         this.hunger = 0;
+        this.hygiene = 100;
         this.money = 150;
         this.clothes = "pijama";
 
@@ -64,6 +67,8 @@ class Player {
         this.isEmployed = false;
         this.taskQueue = 0;
         this.houseUpgrades = { patio: false, piscina: false };
+        this.roomLevels = { sala: 1, quarto: 1, cozinha: 1, banheiro: 1, patio: 1, piscina: 1 };
+        this.techStore = null;
         this.pet = null;
     }
 
@@ -73,6 +78,10 @@ class Player {
 
     modifyHunger(amount) {
         this.hunger = Math.min(100, Math.max(0, this.hunger + amount));
+    }
+
+    modifyHygiene(amount) {
+        this.hygiene = Math.min(100, Math.max(0, this.hygiene + amount));
     }
 
     modifyFat(amount) {
@@ -118,10 +127,48 @@ class Player {
         this.houseUpgrades[upgradeId] = true;
     }
 
-    adoptPet(type, name) {
+    getRoomLevel(roomId) {
+        return this.roomLevels[roomId] || 1;
+    }
+
+    upgradeRoom(roomId) {
+        const current = this.getRoomLevel(roomId);
+        if (current >= 3) return false;
+        this.roomLevels[roomId] = current + 1;
+        return true;
+    }
+
+    buyTechStore() {
+        if (this.techStore) return false;
+        this.techStore = { computers: 1, computerLevel: 1 };
+        return true;
+    }
+
+    addTechStoreComputer() {
+        if (!this.techStore) return false;
+        this.techStore.computers += 1;
+        return true;
+    }
+
+    upgradeTechStoreComputers() {
+        if (!this.techStore || this.techStore.computerLevel >= 3) return false;
+        this.techStore.computerLevel += 1;
+        return true;
+    }
+
+    getTechStoreDailyIncome() {
+        if (!this.techStore) return 0;
+        return this.techStore.computers * this.techStore.computerLevel * 50;
+    }
+
+    adoptPet(type, name, color) {
+        const chosenColor = PET_COLORS.includes(color)
+            ? color
+            : PET_COLORS[Math.floor(Math.random() * PET_COLORS.length)];
         this.pet = {
             type,
             name,
+            color: chosenColor,
             energy: 100,
             hunger: 0,
             hygiene: 100,

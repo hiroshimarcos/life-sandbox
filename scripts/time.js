@@ -17,6 +17,11 @@ class TimeSystem {
         for (const [id, increase] of Object.entries(upgradeIncreases)) {
             if (player.hasHouseUpgrade(id)) extra += increase;
         }
+        if (player.roomLevels) {
+            for (const level of Object.values(player.roomLevels)) {
+                if (level > 1) extra += (level - 1) * 25;
+            }
+        }
         this.rentCost = this.baseRentCost + extra;
     }
 
@@ -39,8 +44,9 @@ class TimeSystem {
         this.hour = Math.floor(currentTotalMinutes / 60);
         this.minute = currentTotalMinutes % 60;
 
-        // Fome escala proporcionalmente com o tempo total em horas
+        // Fome e higiene escalam proporcionalmente com o tempo total em horas
         gameEngine.player.modifyHunger(2 * hours);
+        gameEngine.player.modifyHygiene(-2 * hours);
         if (gameEngine.player.pet) {
             gameEngine.player.modifyPetStat("hunger", 2 * hours);
             gameEngine.player.modifyPetStat("energy", -1 * hours);
@@ -89,6 +95,12 @@ class TimeSystem {
             gameEngine.player.taskQueue += newTasks;
             gameEngine.log(`📥 Início do Dia ${this.day}: Chegaram ${newTasks} novas tarefas no trabalho!`);
             gameEngine.checkJobStatus();
+        }
+
+        const dailyIncome = gameEngine.player.getTechStoreDailyIncome();
+        if (dailyIncome > 0) {
+            gameEngine.player.money += dailyIncome;
+            gameEngine.log(`💻 **LOJA DE INFORMÁTICA:** Seus ${gameEngine.player.techStore.computers} computador(es) (Nv. ${gameEngine.player.techStore.computerLevel}) renderam **R$ ${dailyIncome}** hoje!`);
         }
     }
 

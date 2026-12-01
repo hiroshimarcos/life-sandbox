@@ -16,6 +16,16 @@ const HAIRCUT_CUT_Y = {
     crespo: 95
 };
 
+const PET_FUR_GRADIENTS = {
+    "Amarelo Escuro": { base: "#7d5a00", tip: "#eab308" },
+    "Castanho": { base: "#4a2511", tip: "#a47148" },
+    "Laranja": { base: "#9a3412", tip: "#fb923c" },
+    "Marrom": { base: "#3b1f0e", tip: "#8d5524" },
+    "Preto": { base: "#0a0a0a", tip: "#4b5563" },
+    "Branco": { base: "#94a3b8", tip: "#f8fafc" },
+    "Cinza": { base: "#374151", tip: "#cbd5e1" }
+};
+
 // ==========================================
 // GERENCIADOR DE MINIJOGOS
 // ==========================================
@@ -614,6 +624,166 @@ class MinigameManager {
         canvas.addEventListener("touchstart", startCut);
         canvas.addEventListener("touchmove", moveCut);
         canvas.addEventListener("touchend", stopCut);
+    }
+
+    openPettingGame(pet, onCompleteCallback) {
+        this.resetModalState();
+        this.onComplete = onCompleteCallback;
+        this.modal.style.display = "flex";
+        this.startPettingMinigame(pet);
+    }
+
+    startPettingMinigame(pet) {
+        const petName = pet ? pet.name : "Pet";
+        const petColor = pet && pet.color ? pet.color : "Marrom";
+        this.title.innerText = `🐾 Carinho em ${petName}`;
+        this.desc.innerText = "Passe o dedo ou o mouse sobre os pelos para fazer carinho até encher a barra (100%)!";
+
+        this.area.innerHTML = `
+            <div style="width: 300px; margin: 0 auto 10px;">
+                <label style="display: block; font-size: 13px; margin-bottom: 4px;">
+                    ❤️ Carinho: <progress id="petting-progress-bar" max="100" value="0" style="width: 170px;"></progress>
+                    <span id="petting-progress-text">0</span>%
+                </label>
+            </div>
+            <div style="position: relative; width: 300px; height: 200px; margin: 0 auto; background: #2d3748; border-radius: 8px; overflow: hidden; cursor: grab;">
+                <canvas id="petting-canvas" width="300" height="200" style="display: block;"></canvas>
+            </div>
+        `;
+
+        const canvas = document.getElementById("petting-canvas");
+        const ctx = canvas.getContext("2d");
+        const progressBar = document.getElementById("petting-progress-bar");
+        const progressText = document.getElementById("petting-progress-text");
+
+        const furPalette = PET_FUR_GRADIENTS[petColor] || PET_FUR_GRADIENTS["Marrom"];
+        const strandCount = 1000;
+        const strands = [];
+
+        for (let i = 0; i < strandCount; i++) {
+            strands.push({
+                baseX: 14 + Math.random() * (canvas.width - 28),
+                baseY: 36 + Math.random() * (canvas.height - 46),
+                length: 20 + Math.random() * 14,
+                offsetX: 0,
+                offsetY: 0
+            });
+        }
+        strands.sort((a, b) => a.baseY - b.baseY);
+
+        const drawScene = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = "round";
+
+            for (const s of strands) {
+                const tipX = s.baseX + s.offsetX;
+                const tipY = s.baseY - s.length + s.offsetY;
+                if (typeof ctx.createLinearGradient === "function") {
+                    const grad = ctx.createLinearGradient(s.baseX, s.baseY, tipX, tipY);
+                    grad.addColorStop(0, furPalette.base);
+                    grad.addColorStop(1, furPalette.tip);
+                    ctx.strokeStyle = grad;
+                } else {
+                    ctx.strokeStyle = furPalette.tip;
+                }
+                ctx.beginPath();
+                ctx.moveTo(s.baseX, s.baseY);
+                ctx.lineTo(tipX, tipY);
+                ctx.stroke();
+            }
+        };
+
+        drawScene();
+
+        let progress = 0;
+        let isPetting = false;
+        let lastPos = null;
+
+        const getPos = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const point = e.touches && e.touches.length > 0 ? e.touches[0] : e;
+            return {
+                x: (point.clientX || 0) - rect.left,
+                y: (point.clientY || 0) - rect.top
+            };
+        };
+
+        const brushAt = (pos) => {
+            if (this.isCompleted) return;
+            const dx = lastPos ? pos.x - lastPos.x : 0;
+            const dy = lastPos ? pos.y - lastPos.y : 0;
+            lastPos = pos;
+
+            const distMoved = Math.hypot(dx, dy);
+            if (distMoved < 1) return;
+
+            const dirX = dx / distMoved;
+            const dirY = dy / distMoved;
+            let touchedAny = false;
+
+            for (const s of strands) {
+                const tipX = s.baseX + s.offsetX;
+                const tipY = s.baseY - s.length * 0.5 + s.offsetY;
+                if (Math.hypot(pos.x - tipX, pos.y - tipY) <= 36) {
+                    s.offsetX = Math.max(-20, Math.min(20, s.offsetX + dirX * Math.min(12, distMoved * 0.6)));
+                    s.offsetY = Math.max(-12, Math.min(12, s.offsetY + dirY * Math.min(8, distMoved * 0.4)));
+                    touchedAny = true;
+                }
+            }
+
+            if (!touchedAny) {
+                drawScene();
+                return;
+            }
+
+            progress = Math.min(100, progress + Math.min(2.5, distMoved * 0.06));
+            const rounded = Math.round(progress);
+            if (progressBar) progressBar.value = rounded;
+            if (progressText) progressText.innerText = rounded;
+            drawScene();
+
+            if (rounded >= 100) {
+                cleanup();
+                this.finishTask(true, `🐾 **CARINHO CONCLUÍDO!** ${petName} adorou o carinho!`);
+            }
+        };
+
+        const startPet = (e) => {
+            if (this.isCompleted) return;
+            isPetting = true;
+            if (e.touches) e.preventDefault();
+            lastPos = getPos(e);
+        };
+
+        const movePet = (e) => {
+            if (!isPetting || this.isCompleted) return;
+            e.preventDefault();
+            brushAt(getPos(e));
+        };
+
+        const stopPet = () => {
+            isPetting = false;
+            lastPos = null;
+        };
+
+        const cleanup = () => {
+            canvas.removeEventListener("mousedown", startPet);
+            canvas.removeEventListener("mousemove", movePet);
+            canvas.removeEventListener("mouseup", stopPet);
+            canvas.removeEventListener("mouseleave", stopPet);
+            canvas.removeEventListener("touchstart", startPet);
+            canvas.removeEventListener("touchmove", movePet);
+            canvas.removeEventListener("touchend", stopPet);
+        };
+
+        canvas.addEventListener("mousedown", startPet);
+        canvas.addEventListener("mousemove", movePet);
+        canvas.addEventListener("mouseup", stopPet);
+        canvas.addEventListener("mouseleave", stopPet);
+        canvas.addEventListener("touchstart", startPet);
+        canvas.addEventListener("touchmove", movePet);
+        canvas.addEventListener("touchend", stopPet);
     }
 }
 
