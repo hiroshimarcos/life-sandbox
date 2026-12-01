@@ -36,7 +36,8 @@ function exportSaveState(game, wardrobeList, marketData) {
             houseUpgrades: { ...game.player.houseUpgrades },
             ...(game.player.roomLevels ? { roomLevels: { ...game.player.roomLevels } } : {}),
             ...(game.player.techStore ? { techStore: { ...game.player.techStore } } : {}),
-            pet: game.player.pet ? { ...game.player.pet } : null
+            pet: game.player.pet ? { ...game.player.pet } : null,
+            petShopBanUntilDay: game.player.petShopBanUntilDay || 0
         },
         time: {
             day: game.time.day,

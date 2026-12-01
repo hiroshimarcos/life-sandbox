@@ -129,7 +129,8 @@ class GameEngine {
                     outfit: data.player.pet.outfit || "Nenhuma",
                     accessory: data.player.pet.accessory || "Nenhum"
                 }
-                : null
+                : null,
+            petShopBanUntilDay: Math.max(0, toNum(data.player.petShopBanUntilDay, 0))
         });
         this.player.setClothes(data.player.clothes || "pijama");
 
@@ -223,6 +224,11 @@ class GameEngine {
         }
 
         if (envKey === "petshop") {
+            if (this.player.petShopBanUntilDay > 0 && this.time.day < this.player.petShopBanUntilDay) {
+                const daysLeft = this.player.petShopBanUntilDay - this.time.day;
+                this.log(`🚫 **ENTRADA BLOQUEADA!** Você está proibido de entrar no Pet Shop por mais ${daysLeft} dia(s) (liberação no Dia ${this.player.petShopBanUntilDay}).`);
+                return;
+            }
             if (this.time.hour < 9 || this.time.hour >= 18) {
                 this.log("🐾 **PET SHOP FECHADO!** O horário de funcionamento é das 09:00 às 18:00.");
                 return;
@@ -419,6 +425,13 @@ class GameEngine {
         if (this.player.hunger >= 100) {
             this.triggerGameOver("Sua fome atingiu 100% e você desmaiou de inanição!");
         }
+        if (this.player.pet) {
+            if (this.player.pet.hunger >= 100) {
+                this.confiscatePet(`**${this.player.pet.name}** desmaiou de fome!`);
+            } else if (this.player.pet.hygiene <= 0) {
+                this.confiscatePet(`**${this.player.pet.name}** ficou doente por falta de higiene!`);
+            }
+        }
     }
 
     checkJobStatus() {
@@ -547,10 +560,20 @@ class GameEngine {
     }
 
     updateUI() {
+        const updateStatusBar = (barEl, value, dynamicColor = false) => {
+            if (!barEl) return;
+            const clamped = Math.max(0, Math.min(100, value));
+            barEl.value = clamped;
+            if (dynamicColor) {
+                barEl.style.accentColor = `hsl(${Math.round((clamped / 100) * 120)}, 75%, 45%)`;
+            }
+        };
+
+        const playerSatiety = 100 - this.player.hunger;
         document.getElementById("p-name").innerText = this.player.name;
         document.getElementById("p-gender").innerText = GENDER_LABELS[this.player.gender] || this.player.gender;
         document.getElementById("p-energy").innerText = this.player.energy;
-        document.getElementById("p-hunger").innerText = this.player.hunger;
+        document.getElementById("p-hunger").innerText = playerSatiety;
         document.getElementById("p-money").innerText = this.player.money;
         document.getElementById("p-clothes").innerText = this.player.getClothesName();
 
@@ -571,9 +594,10 @@ class GameEngine {
         setText("p-height", HEIGHT_LABELS[this.player.height] || this.player.height);
         setText("p-hair", this.player.hairStyle === "careca" ? "Careca" : `${styleLabel} (${colorLabel})`);
 
-        for (const stat of ["energy", "hunger", "hygiene", "muscle", "fat"]) {
-            const bar = document.getElementById(`p-${stat}-bar`);
-            if (bar) bar.value = this.player[stat];
+        updateStatusBar(document.getElementById("p-hunger-bar"), playerSatiety, true);
+        updateStatusBar(document.getElementById("p-hygiene-bar"), this.player.hygiene, true);
+        for (const stat of ["energy", "muscle", "fat"]) {
+            updateStatusBar(document.getElementById(`p-${stat}-bar`), this.player[stat]);
         }
 
         const jobPanel = document.getElementById("job-info-panel");
@@ -599,6 +623,7 @@ class GameEngine {
         const petPanel = document.getElementById("pet-status-panel");
         if (petPanel) {
             if (!this.player.pet) {
+                this.closePetMenu();
                 petPanel.style.display = "none";
             } else {
                 const pet = this.player.pet;
@@ -608,11 +633,38 @@ class GameEngine {
                 document.getElementById("pet-outfit").innerText = pet.outfit;
                 document.getElementById("pet-accessory").innerText = pet.accessory;
                 for (const stat of ["energy", "hunger", "hygiene", "happiness"]) {
-                    document.getElementById(`pet-${stat}-bar`).value = pet[stat];
-                    document.getElementById(`pet-${stat}-val`).innerText = pet[stat];
+                    const displayValue = stat === "hunger" ? 100 - pet.hunger : pet[stat];
+                    updateStatusBar(document.getElementById(`pet-${stat}-bar`), displayValue, true);
+                    document.getElementById(`pet-${stat}-val`).innerText = displayValue;
                 }
+                const pettingBtn = document.getElementById("pet-petting-btn");
+                if (pettingBtn) pettingBtn.disabled = pet.energy < 5;
             }
         }
+    }
+
+    togglePetMenu() {
+        if (this.isGameOver || !this.player.pet) return;
+        const menu = document.getElementById("pet-settings-menu");
+        if (!menu) return;
+        menu.style.display = menu.style.display === "none" || menu.style.display === "" ? "flex" : "none";
+    }
+
+    closePetMenu() {
+        const menu = document.getElementById("pet-settings-menu");
+        if (menu) menu.style.display = "none";
+    }
+
+    petPet() {
+        if (this.isGameOver || !this.player.pet) return;
+        interactWithPet(this, {
+            energyDelta: 5,
+            petEnergy: 5,
+            hours: 0.5,
+            happiness: 15,
+            actionName: "fez carinho",
+            usePettingMinigame: true
+        });
     }
 
     feedPet() {
@@ -631,6 +683,7 @@ class GameEngine {
 
     renamePet(newName) {
         if (this.isGameOver || !this.player.pet) return;
+        this.closePetMenu();
         const input = newName !== undefined
             ? newName
             : (typeof prompt === "function" ? prompt("Novo nome para o pet:", this.player.pet.name) : "");
@@ -638,6 +691,39 @@ class GameEngine {
             this.log(`✏️ Seu pet agora se chama **${this.player.pet.name}**!`);
             this.updateUI();
         }
+    }
+
+    removePetWithBan(logMessage) {
+        this.player.pet = null;
+        this.player.petShopBanUntilDay = this.time.day + 7;
+        this.log(logMessage);
+        if (this.currentEnvironment === "petshop") {
+            this.changeLocation("casa", "sala");
+            return;
+        }
+        this.updateUI();
+        this.renderActions();
+    }
+
+    abandonPet(confirmed) {
+        if (this.isGameOver || !this.player.pet) return;
+        this.closePetMenu();
+
+        const petName = this.player.pet.name;
+        const shouldAbandon = confirmed !== undefined
+            ? confirmed
+            : (typeof confirm === "function"
+                ? confirm(`Abandonar ${petName} é uma decisão difícil. Ele vai sentir muito a sua falta, e sua entrada no Pet Shop será bloqueada por 7 dias. Tem certeza?`)
+                : false);
+        if (!shouldAbandon) return;
+
+        this.removePetWithBan(`💔 Você abandonou **${petName}**... Ele partiu sentindo sua falta, e você foi proibido de entrar no Pet Shop por 7 dias.`);
+    }
+
+    confiscatePet(reasonText) {
+        if (!this.player.pet) return;
+        this.closePetMenu();
+        this.removePetWithBan(`🚨 **PET RECOLHIDO!** ${reasonText} O Pet Shop recolheu seu pet e proibiu sua entrada por 7 dias.`);
     }
 
     log(message) {

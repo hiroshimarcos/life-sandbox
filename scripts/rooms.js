@@ -269,21 +269,6 @@ const rooms = {
                         execute: (game) => {
                             game.searchForJob();
                         }
-                    },
-                    {
-                        label: "🐾 Fazer Carinho no Pet",
-                        requiresPet: true,
-                        costEnergy: 5,
-                        petEnergyCost: 5,
-                        costHours: 0.5,
-                        execute: (game) => interactWithPet(game, {
-                            energyDelta: 5,
-                            petEnergy: 5,
-                            hours: 0.5,
-                            happiness: 15,
-                            actionName: "fez carinho",
-                            usePettingMinigame: true
-                        })
                     }
                 ]
             },

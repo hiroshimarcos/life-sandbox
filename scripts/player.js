@@ -70,6 +70,7 @@ class Player {
         this.roomLevels = { sala: 1, quarto: 1, cozinha: 1, banheiro: 1, patio: 1, piscina: 1 };
         this.techStore = null;
         this.pet = null;
+        this.petShopBanUntilDay = 0;
     }
 
     modifyEnergy(amount) {

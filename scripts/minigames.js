@@ -518,16 +518,26 @@ class MinigameManager {
         const segmentsCount = 20;
         const cutSegments = new Array(segmentsCount).fill(false);
         const segWidth = canvas.width / segmentsCount;
+        const strandCount = 160;
+        const spacing = canvas.width / strandCount;
+        const strands = Array.from({ length: strandCount }, (_, i) => {
+            const jitter = (((i * 7) % 5) - 2) * 0.45;
+            const baseX = Math.max(1, Math.min(canvas.width - 1, (i + 0.5) * spacing + jitter));
+            const segIdx = Math.min(segmentsCount - 1, Math.floor(baseX / segWidth));
+            return { baseX, segIdx, offsetX: 0, vx: 0 };
+        });
 
-        const drawHairStrand = (x, endY) => {
+        const drawHairStrand = (s, endY) => {
             ctx.beginPath();
-            ctx.moveTo(x, 0);
+            ctx.moveTo(s.baseX, 0);
             if (isWavy) {
                 for (let y = 2; y <= endY; y += 3) {
-                    ctx.lineTo(x + Math.sin(y * waveFreq) * waveAmp, y);
+                    const sway = s.offsetX * (y / endY);
+                    ctx.lineTo(s.baseX + sway + Math.sin(y * waveFreq) * waveAmp, y);
                 }
             } else {
-                ctx.lineTo(x, endY);
+                ctx.lineTo(s.baseX + s.offsetX * 0.4, endY * 0.5);
+                ctx.lineTo(s.baseX + s.offsetX, endY);
             }
             ctx.stroke();
         };
@@ -536,14 +546,12 @@ class MinigameManager {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 1.2;
             ctx.lineCap = "round";
 
-            for (let i = 0; i < segmentsCount; i++) {
-                const endY = cutSegments[i] ? cutY : canvas.height;
-                const baseX = i * segWidth;
-                drawHairStrand(baseX + segWidth * 0.28, endY);
-                drawHairStrand(baseX + segWidth * 0.72, endY);
+            for (const s of strands) {
+                const endY = cutSegments[s.segIdx] ? cutY : canvas.height;
+                drawHairStrand(s, endY);
             }
 
             ctx.save();
@@ -560,6 +568,30 @@ class MinigameManager {
         drawScene();
 
         let isCutting = false;
+        let lastPos = null;
+        let rafId = null;
+
+        const stepPhysics = () => {
+            if (this.isCompleted || this.isCanceled) return;
+            let moving = false;
+            for (const s of strands) {
+                if (Math.abs(s.offsetX) > 0.05 || Math.abs(s.vx) > 0.05) {
+                    s.vx += -s.offsetX * 0.14;
+                    s.vx *= 0.84;
+                    s.offsetX = Math.max(-26, Math.min(26, s.offsetX + s.vx));
+                    moving = true;
+                } else if (s.offsetX !== 0 || s.vx !== 0) {
+                    s.offsetX = 0;
+                    s.vx = 0;
+                }
+            }
+            if (moving) drawScene();
+            rafId = requestAnimationFrame(stepPhysics);
+        };
+
+        if (typeof requestAnimationFrame === "function") {
+            rafId = requestAnimationFrame(stepPhysics);
+        }
 
         const getPos = (e) => {
             const rect = canvas.getBoundingClientRect();
@@ -572,13 +604,35 @@ class MinigameManager {
 
         const cutAt = (pos) => {
             if (this.isCompleted) return;
-            if (Math.abs(pos.y - cutY) > 22) return;
+            const dx = lastPos ? pos.x - lastPos.x : 0;
+            const dy = lastPos ? pos.y - lastPos.y : 0;
+            lastPos = pos;
 
-            const idx = Math.floor(pos.x / segWidth);
-            if (idx < 0 || idx >= segmentsCount || cutSegments[idx]) return;
+            const distMoved = Math.hypot(dx, dy);
+            let movedHair = false;
+            if (distMoved >= 1) {
+                const push = (dx / distMoved) * Math.min(12, distMoved * 0.5);
+                for (const s of strands) {
+                    const endY = cutSegments[s.segIdx] ? cutY : canvas.height;
+                    if (Math.abs(pos.x - (s.baseX + s.offsetX * 0.5)) <= 32 && pos.y <= endY + 18) {
+                        s.offsetX = Math.max(-26, Math.min(26, s.offsetX + push));
+                        s.vx = Math.max(-26, Math.min(26, s.vx + push * 0.5));
+                        movedHair = true;
+                    }
+                }
+            }
 
-            cutSegments[idx] = true;
-            drawScene();
+            let cutNew = false;
+            if (Math.abs(pos.y - cutY) <= 22) {
+                const idx = Math.floor(pos.x / segWidth);
+                if (idx >= 0 && idx < segmentsCount && !cutSegments[idx]) {
+                    cutSegments[idx] = true;
+                    cutNew = true;
+                }
+            }
+
+            if (movedHair || cutNew) drawScene();
+            if (!cutNew) return;
 
             const cutCount = cutSegments.filter(Boolean).length;
             const percentage = Math.round((cutCount / segmentsCount) * 100);
@@ -594,6 +648,7 @@ class MinigameManager {
             if (this.isCompleted) return;
             isCutting = true;
             if (e.touches) e.preventDefault();
+            lastPos = null;
             cutAt(getPos(e));
         };
 
@@ -605,9 +660,14 @@ class MinigameManager {
 
         const stopCut = () => {
             isCutting = false;
+            lastPos = null;
         };
 
         const cleanup = () => {
+            if (rafId !== null && typeof cancelAnimationFrame === "function") {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
             canvas.removeEventListener("mousedown", startCut);
             canvas.removeEventListener("mousemove", moveCut);
             canvas.removeEventListener("mouseup", stopCut);
