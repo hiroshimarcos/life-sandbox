@@ -8,15 +8,22 @@ body { font-family: Arial, sans-serif; background: #222; color: #fff; padding: 2
 .body-info { background: #2e3d49; border-left: 4px solid #9b59b6; }
 .pet-info { background: #2d4238; border-left: 4px solid #2ecc71; }
 .pet-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-.pet-actions { display: flex; gap: 6px; }
-.pet-actions button { padding: 4px 8px; font-size: 13px; }
+.pet-header-actions { position: relative; }
+#pet-settings-btn { background: #3b4f45; padding: 4px 8px; font-size: 14px; }
+#pet-settings-btn:hover { background: #4a6357; }
+#pet-settings-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; background: #1e2a24; border: 1px solid #4a6357; border-radius: 4px; display: flex; flex-direction: column; min-width: 140px; z-index: 20; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+#pet-settings-menu button { background: transparent; text-align: left; padding: 8px 10px; font-size: 13px; border-radius: 0; }
+#pet-settings-menu button:hover { background: #2d4238; }
+#pet-abandon-btn { color: #ff8a80; }
+.pet-bottom-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.pet-bottom-actions button { padding: 6px 12px; font-size: 13px; }
 .pet-meta { font-size: 13px; margin-bottom: 8px; color: #dcdcdc; }
 .pet-bars, .stat-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
 .pet-bars label, .stat-bars label { display: flex; align-items: center; gap: 6px; }
 .pet-bars progress, .stat-bars progress { flex: 1; height: 12px; }
 .stat-bars { margin-top: 6px; }
 .bar-energy { accent-color: #2ecc71; }
-.bar-hunger { accent-color: #e74c3c; }
+.bar-hunger { accent-color: #2ecc71; }
 .bar-hygiene { accent-color: #1abc9c; }
 .bar-muscle, .bar-fat { accent-color: #3498db; }
 .actions-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }

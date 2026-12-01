@@ -111,7 +111,7 @@
         <strong>Roupa:</strong> <span id="p-clothes" style="color: #17a2b8;"></span>
         <div class="stat-bars">
             <label>⚡ Energia: <progress id="p-energy-bar" class="bar-energy" max="100" value="100"></progress> <span id="p-energy"></span>/100</label>
-            <label>🍖 Fome: <progress id="p-hunger-bar" class="bar-hunger" max="100" value="0"></progress> <span id="p-hunger"></span>/100</label>
+            <label>🍖 Fome: <progress id="p-hunger-bar" class="bar-hunger" max="100" value="100"></progress> <span id="p-hunger"></span>/100</label>
             <label>🧼 Higiene: <progress id="p-hygiene-bar" class="bar-hygiene" max="100" value="100"></progress> <span id="p-hygiene"></span>/100</label>
         </div>
     </div>
@@ -139,10 +139,13 @@
 
     <div id="pet-status-panel" class="pet-info" style="display: none;">
         <div class="pet-header">
-            <strong>🐾 Pet:</strong> <span id="pet-name"></span>
-            <div class="pet-actions">
-                <button onclick="game.renamePet()">✏️ Renomear</button>
-                <button onclick="game.feedPet()">🍖 Alimentar</button>
+            <div><strong>🐾 Pet:</strong> <span id="pet-name"></span></div>
+            <div class="pet-header-actions">
+                <button id="pet-settings-btn" onclick="game.togglePetMenu()" title="Opções do Pet">⚙️</button>
+                <div id="pet-settings-menu" class="pet-settings-menu" style="display: none;">
+                    <button id="pet-rename-btn" onclick="game.renamePet()">✏️ Renomear</button>
+                    <button id="pet-abandon-btn" onclick="game.abandonPet()">💔 Abandonar</button>
+                </div>
             </div>
         </div>
         <div class="pet-meta">
@@ -152,9 +155,13 @@
         </div>
         <div class="pet-bars">
             <label>⚡ Energia: <progress id="pet-energy-bar" max="100" value="100"></progress> <span id="pet-energy-val">100</span>/100</label>
-            <label>🍖 Fome: <progress id="pet-hunger-bar" max="100" value="0"></progress> <span id="pet-hunger-val">0</span>/100</label>
+            <label>🍖 Fome: <progress id="pet-hunger-bar" max="100" value="100"></progress> <span id="pet-hunger-val">100</span>/100</label>
             <label>🛁 Higiene: <progress id="pet-hygiene-bar" max="100" value="100"></progress> <span id="pet-hygiene-val">100</span>/100</label>
             <label>😊 Felicidade: <progress id="pet-happiness-bar" max="100" value="100"></progress> <span id="pet-happiness-val">100</span>/100</label>
+        </div>
+        <div class="pet-bottom-actions">
+            <button id="pet-petting-btn" onclick="game.petPet()">🐾 Fazer Carinho</button>
+            <button id="pet-feed-btn" onclick="game.feedPet()">🍖 Alimentar</button>
         </div>
     </div>
 
