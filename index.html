@@ -2,11 +2,13 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Life Sandbox</title>
     <link rel="stylesheet" type="text/css" href="style.css">
 </head>
 <body>
+
+<div id="toast-container" class="toast-container"></div>
 
 <div id="start-screen" class="start-screen">
     <div id="start-menu-step">
@@ -110,6 +112,7 @@
         <div class="stat-bars">
             <label>⚡ Energia: <progress id="p-energy-bar" class="bar-energy" max="100" value="100"></progress> <span id="p-energy"></span>/100</label>
             <label>🍖 Fome: <progress id="p-hunger-bar" class="bar-hunger" max="100" value="0"></progress> <span id="p-hunger"></span>/100</label>
+            <label>🧼 Higiene: <progress id="p-hygiene-bar" class="bar-hygiene" max="100" value="100"></progress> <span id="p-hygiene"></span>/100</label>
         </div>
     </div>
 
@@ -164,6 +167,7 @@
         <button onclick="game.changeLocation('imobiliaria')">🏗️ Imobiliária (09h-18h)</button>
         <button onclick="game.changeLocation('petshop')">🐾 Pet Shop (09h-18h)</button>
         <button onclick="game.changeLocation('cabeleireiro')">💇 Cabeleireiro (09h-18h)</button>
+        <button id="nav-loja-info" onclick="game.changeLocation('loja_info')" style="display: none;">💻 Loja de Informática</button>
     </div>
     <!-- TÍTULO DO LOCAL ATUAL -->
     <h3 id="room-title">🏠 Casa - Quarto</h3>
@@ -172,8 +176,6 @@
     <div id="subroom-nav-container" class="subroom-menu"></div>
 
     <div id="actions" class="actions-panel"></div>
-
-    <div id="log" class="log"></div>
 </div>
 
 <div id="minigame-modal" class="modal">

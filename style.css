@@ -1,4 +1,5 @@
 *, *::before, *::after { box-sizing: border-box; }
+html, body { touch-action: manipulation; overscroll-behavior-y: contain; }
 body { font-family: Arial, sans-serif; background: #222; color: #fff; padding: 20px; margin: 0; }
 .container { max-width: 700px; width: 100%; margin: 0 auto; background: #333; padding: 20px; border-radius: 8px; position: relative; }
 .stats, .time-info, .job-info, .body-info, .pet-info { background: #444; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; line-height: 1.5; overflow-wrap: break-word; }
@@ -16,6 +17,7 @@ body { font-family: Arial, sans-serif; background: #222; color: #fff; padding: 2
 .stat-bars { margin-top: 6px; }
 .bar-energy { accent-color: #2ecc71; }
 .bar-hunger { accent-color: #e74c3c; }
+.bar-hygiene { accent-color: #1abc9c; }
 .bar-muscle, .bar-fat { accent-color: #3498db; }
 .actions-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
 button { padding: 10px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; }
@@ -26,7 +28,12 @@ button:disabled { background: #555; color: #888; cursor: not-allowed; }
 .subroom-menu button { background: #17a2b8; flex: 1 1 auto; }
 .room-nav button.gym-btn { background: #e67e22; }
 .room-nav button.work-btn { background: #ffc107; color: #000; font-weight: bold; }
-.log { background: #111; padding: 10px; height: 120px; overflow-y: auto; font-size: 14px; margin-top: 15px; border-radius: 4px; border: 1px solid #444; }
+.toast-container { position: fixed; top: 0; left: 0; width: 100%; z-index: 2000; pointer-events: none; }
+.toast { position: absolute; top: 0; left: 0; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #1e293b; color: #f8fafc; border-bottom: 3px solid #38bdf8; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); font-size: 14px; pointer-events: auto; animation: toastSlideDown 0.2s ease-out; }
+.toast-message { flex: 1; }
+.toast-close { background: transparent; color: #cbd5e1; border: none; font-size: 18px; line-height: 1; padding: 4px 8px; cursor: pointer; min-height: auto; }
+.toast-close:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+@keyframes toastSlideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 
 /* Estilos dos Modais */
 .modal { display: none; position: fixed; inset: 0; padding: 12px; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
@@ -100,5 +107,4 @@ button:disabled { background: #555; color: #888; cursor: not-allowed; }
     .start-actions, .modal-actions { flex-direction: column; }
     .start-actions button, .modal-actions button { width: 100%; }
     .modal-content { padding: 18px 14px; }
-    .log { height: 150px; font-size: 13px; }
 }
