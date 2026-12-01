@@ -165,12 +165,16 @@ describe('Pet Shop', () => {
         assert.equal(elements.get('pet-status-panel').style.display, 'block');
         assert.equal(elements.get('pet-name').innerText, 'Cachorro - Bolinha');
         assert.equal(elements.get('pet-energy-bar').value, 100);
+        assert.equal(elements.get('pet-energy-bar').style.accentColor, 'hsl(120, 75%, 45%)');
         assert.equal(elements.get('pet-energy-val').innerText, 100);
-        assert.equal(elements.get('pet-hunger-bar').value, 0);
-        assert.equal(elements.get('pet-hunger-val').innerText, 0);
+        assert.equal(elements.get('pet-hunger-bar').value, 100);
+        assert.equal(elements.get('pet-hunger-bar').style.accentColor, 'hsl(120, 75%, 45%)');
+        assert.equal(elements.get('pet-hunger-val').innerText, 100);
         assert.equal(elements.get('pet-hygiene-bar').value, 100);
+        assert.equal(elements.get('pet-hygiene-bar').style.accentColor, 'hsl(120, 75%, 45%)');
         assert.equal(elements.get('pet-hygiene-val').innerText, 100);
         assert.equal(elements.get('pet-happiness-bar').value, 100);
+        assert.equal(elements.get('pet-happiness-bar').style.accentColor, 'hsl(120, 75%, 45%)');
         assert.equal(elements.get('pet-happiness-val').innerText, 100);
 
         engine.renamePet('Thor');
@@ -194,11 +198,26 @@ describe('Pet Shop', () => {
         assert.equal(engine.player.pet.foodStock, 1);
         assert.equal(engine.player.pet.hunger, 10);
         assert.equal(engine.player.pet.happiness, 85);
-        assert.equal(elements.get('pet-hunger-bar').value, 10);
+        assert.equal(elements.get('pet-hunger-bar').value, 90);
+        assert.equal(elements.get('pet-hunger-val').innerText, 90);
+        assert.equal(elements.get('pet-hunger-bar').style.accentColor, 'hsl(108, 75%, 45%)');
         assert.equal(elements.get('pet-happiness-val').innerText, 85);
+
+        engine.player.pet.energy = 0;
+        engine.player.pet.hunger = 100;
+        engine.player.pet.hygiene = 0;
+        engine.player.pet.happiness = 0;
+        engine.updateUI();
+
+        assert.equal(elements.get('pet-energy-bar').style.accentColor, 'hsl(0, 75%, 45%)');
+        assert.equal(elements.get('pet-hunger-bar').value, 0);
+        assert.equal(elements.get('pet-hunger-val').innerText, 0);
+        assert.equal(elements.get('pet-hunger-bar').style.accentColor, 'hsl(0, 75%, 45%)');
+        assert.equal(elements.get('pet-hygiene-bar').style.accentColor, 'hsl(0, 75%, 45%)');
+        assert.equal(elements.get('pet-happiness-bar').style.accentColor, 'hsl(0, 75%, 45%)');
     });
 
-    test('Save/Load (exportSaveState e GameEngine.fromSave) preserva player.pet', () => {
+    test('Save/Load (exportSaveState e GameEngine.fromSave) preserva player.pet e petShopBanUntilDay', () => {
         const saveCtx = loadScript(path.resolve('scripts/save.js'), { btoa, atob });
         const { mainCtx, elements } = setupGameContext();
         const engine = new mainCtx.GameEngine('Alex');
@@ -211,6 +230,7 @@ describe('Pet Shop', () => {
         engine.player.pet.foodStock = 3;
         engine.player.pet.outfit = 'Colete Pet';
         engine.player.pet.accessory = 'Coleira Estilosa';
+        engine.player.petShopBanUntilDay = 12;
 
         const code = saveCtx.exportSaveState(engine, [], { comida: [] });
         const saveData = saveCtx.importSaveState(code);
@@ -231,16 +251,27 @@ describe('Pet Shop', () => {
             outfit: 'Colete Pet',
             accessory: 'Coleira Estilosa'
         });
+        assert.equal(restored.player.petShopBanUntilDay, 12);
         assert.equal(elements.get('pet-status-panel').style.display, 'block');
         assert.equal(elements.get('pet-name').innerText, 'Gato - Mimi');
+
+        // Save antigo sem petShopBanUntilDay aplica fallback 0
+        delete saveData.player.petShopBanUntilDay;
+        const legacyRestored = mainCtx.GameEngine.fromSave(saveData);
+        assert.equal(legacyRestored.player.petShopBanUntilDay, 0);
     });
 });
 
-describe('Interações com o Pet (Sala e Pátio)', () => {
-    test('renderActions na sala e no patio oculta ações de pet sem pet e desabilita com " - [Pet Sem Energia]" quando pet.energy < petEnergyCost', () => {
-        const { mainCtx, elements } = setupGameContext();
+describe('Interações com o Pet (Painel e Pátio)', () => {
+    test('sala não possui "🐾 Fazer Carinho no Pet", patio oculta ação sem pet e desabilita #pet-petting-btn / patio quando pet sem energia', () => {
+        const { mainCtx, roomsCtx, elements } = setupGameContext();
         const engine = new mainCtx.GameEngine('Alex');
         engine.player.unlockHouseUpgrade('patio');
+
+        assert.equal(
+            roomsCtx.rooms.casa.subRooms.sala.actions.some(a => a.label.includes('Fazer Carinho')),
+            false
+        );
 
         // Sem pet na sala
         engine.changeLocation('casa', 'sala');
@@ -255,23 +286,23 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
         // Com pet adotado e energia suficiente
         engine.player.adoptPet('Cachorro', 'Rex');
         engine.changeLocation('casa', 'sala');
-        let petBtn = elements.get('actions').children.find(b => b.innerText.includes('🐾 Fazer Carinho no Pet'));
-        assert.ok(petBtn);
-        assert.equal(petBtn.disabled, false);
+        assert.equal(
+            elements.get('actions').children.some(b => b.innerText.includes('🐾 Fazer Carinho no Pet')),
+            false
+        );
+        assert.equal(elements.get('pet-petting-btn').disabled, false);
 
         engine.changeLocation('casa', 'patio');
         let playBtn = elements.get('actions').children.find(b => b.innerText.includes('🎾 Brincar com o Pet'));
         assert.ok(playBtn);
         assert.equal(playBtn.disabled, false);
 
-        // Com pet.energy < petEnergyCost (5 na sala, 15 no patio)
+        // Com pet.energy < 5, #pet-petting-btn fica desabilitado
         engine.player.pet.energy = 4;
-        engine.changeLocation('casa', 'sala');
-        petBtn = elements.get('actions').children.find(b => b.innerText.includes('🐾 Fazer Carinho no Pet'));
-        assert.ok(petBtn);
-        assert.equal(petBtn.disabled, true);
-        assert.match(petBtn.innerText, / - \[Pet Sem Energia\]$/);
+        engine.updateUI();
+        assert.equal(elements.get('pet-petting-btn').disabled, true);
 
+        // Com pet.energy < 15 no patio
         engine.player.pet.energy = 14;
         engine.changeLocation('casa', 'patio');
         playBtn = elements.get('actions').children.find(b => b.innerText.includes('🎾 Brincar com o Pet'));
@@ -280,17 +311,36 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
         assert.match(playBtn.innerText, / - \[Pet Sem Energia\]$/);
     });
 
-    test('🐾 Fazer Carinho no Pet na sala abre minigame, recupera energia, avança 0.5h, aumenta felicidade e bloqueia sem energia do pet', () => {
-        const { mainCtx, roomsCtx, elements } = setupGameContext({
+    test('togglePetMenu e closePetMenu controlam visibilidade de #pet-settings-menu', () => {
+        const { mainCtx, elements } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+        const menu = elements.get('pet-settings-menu');
+        menu.style.display = 'none';
+
+        // Sem pet não abre
+        engine.togglePetMenu();
+        assert.equal(menu.style.display, 'none');
+
+        engine.player.adoptPet('Cachorro', 'Rex');
+        engine.togglePetMenu();
+        assert.equal(menu.style.display, 'flex');
+
+        engine.togglePetMenu();
+        assert.equal(menu.style.display, 'none');
+
+        engine.togglePetMenu();
+        assert.equal(menu.style.display, 'flex');
+        engine.closePetMenu();
+        assert.equal(menu.style.display, 'none');
+    });
+
+    test('game.petPet() abre minigame, recupera energia, avança 0.5h, aumenta felicidade e bloqueia sem energia do pet', () => {
+        const { mainCtx, elements } = setupGameContext({
             minigame: {
                 openPettingGame: (_pet, cb) => cb(true, false)
             }
         });
         const engine = new mainCtx.GameEngine('Alex');
-        const petAction = roomsCtx.rooms.casa.subRooms.sala.actions.find(
-            a => a.label === '🐾 Fazer Carinho no Pet'
-        );
-        assert.ok(petAction);
 
         engine.player.adoptPet('Gato', 'Mimi');
         engine.player.energy = 80;
@@ -299,7 +349,7 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
         engine.time.hour = 9;
         engine.time.minute = 0;
 
-        petAction.execute(engine);
+        engine.petPet();
 
         assert.equal(engine.player.energy, 85);
         assert.equal(engine.time.hour, 9);
@@ -310,7 +360,7 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
 
         // Permite fazer carinho mesmo com energia do jogador baixa (< 5)
         engine.player.energy = 4;
-        petAction.execute(engine);
+        engine.petPet();
         assert.equal(engine.player.energy, 9);
         assert.equal(engine.time.hour, 10);
         assert.equal(engine.time.minute, 0);
@@ -320,7 +370,7 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
         // Bloqueia sem alteração de estado se pet não tiver energia suficiente
         engine.player.energy = 50;
         engine.player.pet.energy = 4;
-        petAction.execute(engine);
+        engine.petPet();
         assert.equal(engine.player.energy, 50);
         assert.equal(engine.time.hour, 10);
         assert.equal(engine.time.minute, 0);
@@ -436,5 +486,101 @@ describe('Interações com o Pet (Sala e Pátio)', () => {
         // Primeira notificação fecha automaticamente após 3s
         scheduled[0].fn();
         assert.equal(container.children.length, 0);
+    });
+});
+
+describe('Abandono, Recolhimento e Banimento do Pet Shop', () => {
+    test('abandonPet(false) cancela e mantém o pet sem banimento', () => {
+        const { mainCtx } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+
+        engine.player.adoptPet('Cachorro', 'Rex');
+        engine.time.day = 3;
+        engine.abandonPet(false);
+
+        assert.ok(engine.player.pet);
+        assert.equal(engine.player.pet.name, 'Rex');
+        assert.equal(engine.player.petShopBanUntilDay, 0);
+    });
+
+    test('abandonPet(true) remove pet, aplica banimento de 7 dias, exibe mensagem triste e expulsa do petshop', () => {
+        const { mainCtx, elements } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+
+        engine.time.day = 4;
+        engine.time.hour = 10;
+        engine.player.setClothes('casual');
+        engine.changeLocation('petshop');
+        assert.equal(engine.currentEnvironment, 'petshop');
+
+        engine.player.adoptPet('Gato', 'Mimi');
+        elements.get('toast-container').innerHTML = '';
+        engine.abandonPet(true);
+
+        assert.equal(engine.player.pet, null);
+        assert.equal(engine.player.petShopBanUntilDay, 11);
+        assert.equal(engine.currentEnvironment, 'casa');
+        assert.equal(engine.currentSubRoom, 'sala');
+        assert.match(elements.get('toast-container').innerHTML, /Você abandonou <strong>Mimi<\/strong>/);
+    });
+
+    test('pet com hunger >= 100 após advanceTime é recolhido pelo Pet Shop e bane jogador por 7 dias', () => {
+        const { mainCtx, elements } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+
+        engine.time.day = 2;
+        engine.player.adoptPet('Cachorro', 'Thor');
+        engine.player.pet.hunger = 98;
+        elements.get('toast-container').innerHTML = '';
+
+        // advanceTime(1) aumenta hunger do pet em +2 (atinge 100) e chama checkStatusConditions
+        engine.time.advanceTime(1, engine);
+
+        assert.equal(engine.player.pet, null);
+        assert.equal(engine.player.petShopBanUntilDay, 9);
+        assert.match(elements.get('toast-container').innerHTML, /PET RECOLHIDO/);
+        assert.match(elements.get('toast-container').innerHTML, /desmaiou de fome/);
+    });
+
+    test('pet com hygiene <= 0 após advanceTime é recolhido pelo Pet Shop e bane jogador por 7 dias', () => {
+        const { mainCtx, elements } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+
+        engine.time.day = 5;
+        engine.player.adoptPet('Gato', 'Luna');
+        engine.player.pet.hygiene = 1;
+        elements.get('toast-container').innerHTML = '';
+
+        // advanceTime(1) reduz hygiene do pet em -1 (atinge 0) e chama checkStatusConditions
+        engine.time.advanceTime(1, engine);
+
+        assert.equal(engine.player.pet, null);
+        assert.equal(engine.player.petShopBanUntilDay, 12);
+        assert.match(elements.get('toast-container').innerHTML, /PET RECOLHIDO/);
+        assert.match(elements.get('toast-container').innerHTML, /falta de higiene/);
+    });
+
+    test('changeLocation("petshop") bloqueia enquanto time.day < petShopBanUntilDay e libera após 7 dias', () => {
+        const { mainCtx, elements } = setupGameContext();
+        const engine = new mainCtx.GameEngine('Alex');
+
+        engine.player.setClothes('casual');
+        engine.time.hour = 10;
+        engine.time.day = 3;
+        engine.player.petShopBanUntilDay = 10;
+
+        engine.changeLocation('petshop');
+        assert.equal(engine.currentEnvironment, 'casa');
+        assert.match(elements.get('toast-container').innerHTML, /ENTRADA BLOQUEADA/);
+
+        elements.get('toast-container').innerHTML = '';
+        engine.time.day = 9;
+        engine.changeLocation('petshop');
+        assert.equal(engine.currentEnvironment, 'casa');
+        assert.match(elements.get('toast-container').innerHTML, /ENTRADA BLOQUEADA/);
+
+        engine.time.day = 10;
+        engine.changeLocation('petshop');
+        assert.equal(engine.currentEnvironment, 'petshop');
     });
 });

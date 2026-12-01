@@ -82,15 +82,22 @@ describe('HTML Integrity', () => {
         const petIds = [
             'pet-status-panel',
             'pet-name',
+            'pet-settings-btn',
+            'pet-settings-menu',
+            'pet-rename-btn',
+            'pet-abandon-btn',
             'pet-energy-bar',
             'pet-hunger-bar',
             'pet-hygiene-bar',
-            'pet-happiness-bar'
+            'pet-happiness-bar',
+            'pet-petting-btn',
+            'pet-feed-btn'
         ];
 
         petIds.forEach(id => {
             assert.equal(ids.has(id), true, `ID ausente no index.html: ${id}`);
         });
+        assert.doesNotMatch(html, /class="[^"]*\bpet-actions\b[^"]*"/, 'Classe .pet-actions não deve existir no header do pet');
     });
 
     test('presença dos IDs de aparência no index.html e ausência de hair-modal', () => {
@@ -148,7 +155,8 @@ describe('Save System', () => {
                 isEmployed: true,
                 taskQueue: 3,
                 houseUpgrades: { patio: true },
-                pet: null
+                pet: null,
+                petShopBanUntilDay: 0
             },
             time: { day: 5, hour: 14, minute: 30 },
             currentEnvironment: 'trabalho',

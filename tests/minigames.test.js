@@ -27,7 +27,7 @@ function setupHaircutMinigameContext() {
             moves.push({ x, y });
         },
         lineTo(x, y) {
-            lines.push({ x, y, strokeStyle: currentStrokeStyle });
+            lines.push({ x, y, strokeStyle: currentStrokeStyle, lineWidth: ctx.lineWidth });
         },
         stroke() {},
         save() {},
@@ -105,13 +105,62 @@ describe('Minigame de Corte de Cabelo', () => {
         const curlyHairLines = curly.lines.filter(l => l.strokeStyle !== '#f1c40f');
         assert.ok(curlyHairLines.length > 40);
         assert.ok(new Set(curlyHairLines.map(l => l.x)).size > 40);
+        assert.ok(curlyHairLines.every(l => l.lineWidth === 1.2 && l.lineWidth < 2));
 
         for (const style of ['curto', 'longo']) {
             const straight = setupHaircutMinigameContext();
             straight.minigamesCtx.minigame.openHaircutGame(style, 'castanho', () => {});
             const straightHairLines = straight.lines.filter(l => l.strokeStyle !== '#f1c40f');
-            assert.equal(straightHairLines.length, 40);
+            assert.equal(straightHairLines.length, 320);
+            assert.ok(straightHairLines.every(l => l.lineWidth === 1.2 && l.lineWidth < 2));
         }
+    });
+
+    test('fios pendem de cima para baixo e seguem a física na direção do corte (direita e esquerda)', () => {
+        const noop = () => {};
+
+        const right = setupHaircutMinigameContext();
+        right.minigamesCtx.minigame.openHaircutGame('medio', 'castanho', noop);
+
+        const initialHairMoves = right.moves.slice(0, -1);
+        const initialHairLines = right.lines.filter(l => l.strokeStyle !== '#f1c40f');
+        assert.ok(initialHairMoves.length > 100);
+        assert.equal(initialHairMoves.length, 160);
+        assert.ok(initialHairMoves.every(m => m.y === 0));
+        assert.ok(initialHairLines.every(l => l.lineWidth === 1.2 && l.lineWidth < 2));
+        for (let i = 0; i < initialHairMoves.length; i++) {
+            const tip = initialHairLines[i * 2 + 1];
+            assert.equal(tip.y, 220);
+            assert.ok(tip.y > initialHairMoves[i].y);
+        }
+
+        right.listeners.mousedown({ clientX: 120, clientY: 50, preventDefault: noop });
+        const rightPrevMoves = right.moves.length;
+        const rightPrevLines = right.lines.length;
+        right.listeners.mousemove({ clientX: 150, clientY: 50, preventDefault: noop });
+
+        const rightFrameMoves = right.moves.slice(rightPrevMoves, -1);
+        const rightFrameLines = right.lines.slice(rightPrevLines).filter(l => l.strokeStyle !== '#f1c40f');
+        const rightMovedTips = rightFrameMoves
+            .map((root, i) => ({ root, tip: rightFrameLines[i * 2 + 1] }))
+            .filter(({ root, tip }) => tip.x !== root.x);
+        assert.ok(rightMovedTips.length > 0);
+        assert.ok(rightMovedTips.every(({ root, tip }) => root.y === 0 && tip.y > root.y && tip.x > root.x));
+
+        const left = setupHaircutMinigameContext();
+        left.minigamesCtx.minigame.openHaircutGame('medio', 'castanho', noop);
+        left.listeners.mousedown({ clientX: 150, clientY: 50, preventDefault: noop });
+        const leftPrevMoves = left.moves.length;
+        const leftPrevLines = left.lines.length;
+        left.listeners.mousemove({ clientX: 120, clientY: 50, preventDefault: noop });
+
+        const leftFrameMoves = left.moves.slice(leftPrevMoves, -1);
+        const leftFrameLines = left.lines.slice(leftPrevLines).filter(l => l.strokeStyle !== '#f1c40f');
+        const leftMovedTips = leftFrameMoves
+            .map((root, i) => ({ root, tip: leftFrameLines[i * 2 + 1] }))
+            .filter(({ root, tip }) => tip.x !== root.x);
+        assert.ok(leftMovedTips.length > 0);
+        assert.ok(leftMovedTips.every(({ root, tip }) => root.y === 0 && tip.y > root.y && tip.x < root.x));
     });
 
     test('arraste horizontal ao longo de cutY conclui minigame via finishTask(true) e botão aciona callback (true, false)', () => {

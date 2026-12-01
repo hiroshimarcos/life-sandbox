@@ -51,6 +51,7 @@ export function setupGameContext(extraGlobals = {}) {
         wardrobeOptions: playerCtx.wardrobeOptions,
         market: marketCtx.market,
         rooms: roomsCtx.rooms,
+        interactWithPet: roomsCtx.interactWithPet,
         document: {
             getElementById: getEl,
             createElement: () => ({

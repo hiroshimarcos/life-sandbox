@@ -194,15 +194,30 @@ describe('Character Creation', () => {
 
         engine.player.energy = 64;
         engine.player.hunger = 28;
+        engine.player.hygiene = 100;
         engine.player.muscle = 42;
         engine.player.fat = 19;
 
         engine.updateUI();
 
         assert.equal(elements.get('p-energy-bar').value, 64);
-        assert.equal(elements.get('p-hunger-bar').value, 28);
+        assert.equal(elements.get('p-hunger-bar').value, 72);
+        assert.equal(elements.get('p-hunger').innerText, 72);
+        assert.equal(elements.get('p-hunger-bar').style.accentColor, 'hsl(86, 75%, 45%)');
+        assert.equal(elements.get('p-hygiene-bar').value, 100);
+        assert.equal(elements.get('p-hygiene-bar').style.accentColor, 'hsl(120, 75%, 45%)');
         assert.equal(elements.get('p-muscle-bar').value, 42);
         assert.equal(elements.get('p-fat-bar').value, 19);
+
+        engine.player.hunger = 100;
+        engine.player.hygiene = 0;
+        engine.updateUI();
+
+        assert.equal(elements.get('p-hunger-bar').value, 0);
+        assert.equal(elements.get('p-hunger').innerText, 0);
+        assert.equal(elements.get('p-hunger-bar').style.accentColor, 'hsl(0, 75%, 45%)');
+        assert.equal(elements.get('p-hygiene-bar').value, 0);
+        assert.equal(elements.get('p-hygiene-bar').style.accentColor, 'hsl(0, 75%, 45%)');
     });
 });
 
